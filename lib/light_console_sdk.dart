@@ -40,6 +40,8 @@ export 'models/captured_look.dart';
 export 'models/timecode_marker.dart';
 export 'models/console_input_mapping.dart';
 export 'models/parsed_fixture.dart';
+export 'models/gobo_wheel.dart';
+export 'models/gobo_slot.dart';
 
 // ── Transport ──
 export 'transport/sacn_packet.dart';
@@ -66,6 +68,8 @@ export 'import/gdtf_attribute_map.dart';
 export 'import/gdtf_parser.dart';
 export 'import/mvr_parser.dart';
 export 'import/csv_patch_parser.dart';
+export 'import/gdtf_image_extractor.dart';
+export 'import/gdtf_share_client.dart';
 
 // ── Capture ──
 export 'capture/look_capture_service.dart';

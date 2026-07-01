@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'gdtf_attribute_map.dart';
+import '../models/gobo_wheel.dart';
+import '../models/gobo_slot.dart';
 
 /// Parses a GDTF (General Device Type Format) file to extract
 /// fixture definition data.
@@ -142,13 +144,19 @@ class GdtfParser {
       final wheelXml = wheelMatch.group(2) ?? '';
 
       final slots = <GdtfWheelSlot>[];
-      final slotRegex =
-          RegExp(r'<Slot\s+Name="([^"]*)"(?:\s+Color="([^"]*)")?');
+      // Match entire <Slot ...> tag, then extract attributes independently
+      // so we handle any XML attribute ordering.
+      final slotTagRegex = RegExp(r'<Slot\s+([^>]*?)/?>');
+      final nameAttr = RegExp(r'(?<!\w)Name="([^"]*)"');
+      final colorAttr = RegExp(r'Color="([^"]*)"');
+      final mediaAttr = RegExp(r'MediaFileName="([^"]*)"');
 
-      for (final slotMatch in slotRegex.allMatches(wheelXml)) {
+      for (final slotMatch in slotTagRegex.allMatches(wheelXml)) {
+        final attrs = slotMatch.group(1) ?? '';
         slots.add(GdtfWheelSlot(
-          name: slotMatch.group(1) ?? '',
-          color: slotMatch.group(2),
+          name: nameAttr.firstMatch(attrs)?.group(1) ?? '',
+          color: colorAttr.firstMatch(attrs)?.group(1),
+          mediaFileName: mediaAttr.firstMatch(attrs)?.group(1),
         ));
       }
 
@@ -182,6 +190,74 @@ class GdtfFixtureDefinition {
 
   /// GDTF spec string in "Manufacturer@Model" format.
   String get gdtfSpec => '$manufacturer@$name';
+
+  /// Convert raw GDTF wheels to rich [GoboWheel] models.
+  ///
+  /// Filters to gobo-related wheels (heuristic: wheel name contains "gobo"
+  /// or slots are non-color patterns). Assigns wheel indices (1-based).
+  ///
+  /// Call [GdtfImageExtractor.linkImagesToWheels] on the result to attach
+  /// gobo PNG images from the GDTF ZIP archive.
+  List<GoboWheel> toGoboWheels() {
+    final goboWheels = <GoboWheel>[];
+    var wheelIndex = 1;
+
+    for (final wheel in wheels) {
+      if (!_isGoboWheel(wheel)) continue;
+
+      final isAnimation = wheel.name.toLowerCase().contains('animation');
+      final slots = <GoboSlot>[];
+
+      for (var i = 0; i < wheel.slots.length; i++) {
+        final raw = wheel.slots[i];
+        final type = _resolveSlotType(raw.name, isAnimation);
+
+        slots.add(GoboSlot(
+          name: raw.name,
+          type: type,
+          slotIndex: i,
+          mediaFileName: raw.mediaFileName,
+          // dmxStart/dmxEnd will be resolved when DMX channel ranges
+          // are cross-referenced from the mode's channel definitions
+        ));
+      }
+
+      goboWheels.add(GoboWheel(
+        name: wheel.name,
+        wheelIndex: wheelIndex++,
+        slots: slots,
+        isAnimationWheel: isAnimation,
+      ));
+    }
+
+    return goboWheels;
+  }
+
+  static bool _isGoboWheel(GdtfWheel wheel) {
+    final lower = wheel.name.toLowerCase();
+    // Positive signals: name contains gobo-related keywords
+    if (lower.contains('gobo') || lower.contains('animation')) return true;
+    // Negative signals: clearly a color wheel
+    if (lower.contains('color') || lower.contains('ctb') || lower.contains('cto')) {
+      return false;
+    }
+    // Heuristic: if most slots have no color data, probably a gobo wheel
+    final colorlessSlots = wheel.slots.where((s) => s.color == null).length;
+    return colorlessSlots > wheel.slots.length / 2;
+  }
+
+  static GoboSlotType _resolveSlotType(String name, bool isAnimation) {
+    final lower = name.toLowerCase();
+    if (lower == 'open' || lower == 'open/hole' || lower.isEmpty) {
+      return GoboSlotType.open;
+    }
+    if (isAnimation) return GoboSlotType.animationWheel;
+    // Glass gobos typically have "glass" in the name or are color gobos
+    if (lower.contains('glass') || lower.contains('color gobo')) {
+      return GoboSlotType.glassGobo;
+    }
+    return GoboSlotType.gobo;
+  }
 }
 
 /// A DMX mode within a GDTF fixture.
@@ -231,6 +307,7 @@ class GdtfWheel {
 class GdtfWheelSlot {
   final String name;
   final String? color; // hex RGB (e.g., "FF0000")
+  final String? mediaFileName; // PNG filename in GDTF ZIP wheels/ directory
 
-  const GdtfWheelSlot({required this.name, this.color});
+  const GdtfWheelSlot({required this.name, this.color, this.mediaFileName});
 }

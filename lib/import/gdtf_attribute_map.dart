@@ -55,11 +55,21 @@ const Map<String, String> gdtfAttributeMap = {
   // ── Gobo ──
   'Gobo1': 'goboWheel',
   'Gobo2': 'goboWheel2',
+  'Gobo3': 'goboWheel3',
   'Gobo1Pos': 'goboRotation',
   'Gobo2Pos': 'goboRotation2',
   'Gobo1PosRotate': 'goboRotation',
+  'Gobo2PosRotate': 'goboRotation2',
   'Gobo1SelectSpin': 'goboWheel',
   'Gobo1SelectShake': 'goboWheel',
+  'Gobo2SelectSpin': 'goboWheel2',
+  'Gobo2SelectShake': 'goboWheel2',
+  'GoboWheelSpin': 'goboWheelSpin',
+  'AnimationWheel1': 'animationWheel',
+  'AnimationWheel1Pos': 'animationWheelRotation',
+  'AnimationWheel1PosRotate': 'animationWheelRotation',
+  'AnimationSystem1': 'animationWheel',
+  'AnimationSystem1Pos': 'animationWheelRotation',
 
   // ── Beam ──
   'Iris': 'iris',
